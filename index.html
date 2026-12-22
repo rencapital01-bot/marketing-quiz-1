@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>マーケティング検定 一問一答100</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#1c2b2a;--sub:#5a6b69;--line:#d3dcda;--main:#17594f;--on:#fff;--sheet:#d8363f;--ok:#17594f;--ng:#b3262f}
+@media(prefers-color-scheme:dark){:root{--bg:#121918;--card:#1c2625;--ink:#e8efed;--sub:#a0b1ae;--line:#364543;--main:#7fcdbd;--on:#0f2420;--sheet:#c23640;--ok:#7fcdbd;--ng:#ff9298}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;line-height:1.7}
+main{max-width:600px;margin:0 auto;padding:20px 16px 32px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+section{flex:1;display:flex;flex-direction:column}
+h1{font-size:1.5rem;line-height:1.35;margin:4px 0 16px}
+h2{font-size:1rem;margin:22px 0 8px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sheet);outline-offset:2px}
+.stat{display:flex;gap:20px;color:var(--sub)}
+.stat b{font-size:1.5rem;color:var(--ink);margin-right:2px;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex;margin:8px 0}
+.bar i{display:block;background:var(--main)}.bar i.x{background:var(--sheet)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.opts button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on);font-weight:700}
+.big{width:100%;min-height:56px;border:0;border-radius:10px;background:var(--main);color:var(--on);font-weight:700;font-size:1.05rem;margin-top:24px}
+.big:disabled{opacity:.45;cursor:default}
+.plain{background:none;border:0;min-height:44px;padding:6px 8px;color:var(--sub);text-decoration:underline}
+.top{display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:12px 0}
+.meta{color:var(--sub);font-size:.88rem}
+.q{font-size:1.2rem;margin:8px 0 20px;overflow-wrap:anywhere}
+.ans{position:relative;display:block;width:100%;min-height:92px;padding:14px;border:0;border-radius:8px;background:var(--bg);font-size:1.3rem;font-weight:700;overflow:hidden;text-align:center;overflow-wrap:anywhere}
+.sheet{position:absolute;inset:0;background:var(--sheet);color:#fff;display:grid;place-items:center;font-size:1rem;transition:transform .25s ease-out}
+.open .sheet{transform:translateY(-101%)}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto}
+.judge button{min-height:68px;border-radius:12px;border:2px solid;background:var(--card);font-weight:700;font-size:1.05rem}
+.judge .o{color:var(--ok)}.judge .x{color:var(--ng)}
+.judge button:disabled{opacity:.35;cursor:default}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:12px 0;border-top:1px solid var(--line)}
+.list b{display:block;color:var(--ng)}
+.score{font-size:3rem;font-weight:700;line-height:1.2}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>マーケティング検定<br>一問一答100</h1>
+  <div class="stat"><span><b id="nO">0</b>○</span><span><b id="nX">0</b>×</span><span><b id="nN">0</b>まだ</span></div>
+  <div class="bar" id="allbar"></div>
+  <h2>出題された回</h2><div class="opts" data-key="round"></div>
+  <h2>問題の範囲</h2><div class="opts" data-key="range"></div>
+  <h2>解く問題</h2><div class="opts" data-key="state"></div>
+  <h2>順番</h2><div class="opts" data-key="order"></div>
+  <button class="big" id="start"></button>
+  <button class="plain" id="reset">○×の記録を全部消す</button>
+</section>
+<section id="quiz" hidden>
+  <div class="top"><button class="plain" id="prev">前の問題</button><span id="pos"></span><button class="plain" id="quit">終わる</button></div>
+  <div class="bar" id="qbar"></div>
+  <div class="card">
+    <div class="meta" id="meta"></div>
+    <div class="q" id="q"></div>
+    <button class="ans" id="ans"><span id="atext"></span><span class="sheet">タップで答え</span></button>
+  </div>
+  <div class="judge"><button class="x" id="ng">× まちがえた</button><button class="o" id="ok">○ できた</button></div>
+</section>
+<section id="result" hidden>
+  <h1>結果</h1>
+  <div><span class="score" id="score"></span></div>
+  <button class="big" id="retry">×だけ解き直す</button>
+  <button class="plain" id="back">最初の画面へ</button>
+  <h2 id="wtitle">まちがえた問題</h2>
+  <ul class="list" id="wrong"></ul>
+</section>
+</main>
+<script>
+// 問題データ。n:番号 q:問題 a:答え r:出題された回 s:★つき(1)
+// 問題を増やすときは、同じ形の行を足すだけでOK(nは重ならない番号にする)
+const DATA = [
+{"n": 1, "q": "消費者はどのようなニーズを持っていて，企業はどのような製品を提供できるだろうかと考える発想を何というか。", "a": "マーケット・イン", "r": [39, 40], "s": 1},
+{"n": 2, "q": "STPを定めた後，マーケティングの具体的な手段を決めて，実施していくことを何というか。", "a": "マーケティング・ミックス", "r": [38, 40], "s": 1},
+{"n": 3, "q": "人が自身の中で矛盾する情報を同時に抱え，その状態時に覚える不快感のことを何というか。", "a": "認知的不協和", "r": [39, 40], "s": 1},
+{"n": 4, "q": "製品やサービスに対する消費者のイメージを決めることを何というか。", "a": "ポジショニング", "r": [38, 39, 40], "s": 1},
+{"n": 5, "q": "仮説検証において，最初に行われる調査のことを何というか。", "a": "予備調査", "r": [39, 40], "s": 1},
+{"n": 6, "q": "プロトタイプが完成に近づいたら行う，実際に消費者に商品を使用してもらって感想を集めたり，地域や場所を限定して販売して，消費者の反応を見たりすることを何というか。", "a": "テスト・マーケティング", "r": [38, 39, 40], "s": 1},
+{"n": 7, "q": "過去の売上実績に基づいて，自社製品の売れ行きを予測することを何というか。", "a": "時系列分析", "r": [38, 39, 40], "s": 1},
+{"n": 8, "q": "すべての経済活動をサービスとして捉える考え方のことを何というか。", "a": "サービス・ドミナント・ロジック", "r": [39, 40], "s": 1},
+{"n": 9, "q": "市場導入時に，販売量を伸ばし，市場シェアを拡大することを目指して低く設定される価格のことを何というか。", "a": "市場浸透価格（ペネトレーション価格）", "r": [39, 40], "s": 1},
+{"n": 10, "q": "商品の利用期間に応じて課金する方法のことを何というか。", "a": "サブスクリプション（定額制）", "r": [38, 39, 40], "s": 1},
+{"n": 11, "q": "メーカーが流通業に対して他社製品の取り扱いを基本的に認めないチャネルのことを何というか。", "a": "排他的チャネル", "r": [38, 39, 40], "s": 1},
+{"n": 12, "q": "メーカーが流通業に対して他社製品の取り扱いを認める一方で，自社製品にふさわしい流通業かどうかを選択して取引するチャネルのことを何というか。", "a": "選択的（制限的）チャネル", "r": [39, 40], "s": 1},
+{"n": 13, "q": "アパレルの製造小売業のことを何というか。", "a": "SPA", "r": [38, 39, 40], "s": 1},
+{"n": 14, "q": "店舗やインターネットなどを含む自社のさまざまな販路を，継ぎ目なくつなげようとする経営手法のことを何というか。", "a": "オムニチャネル", "r": [38, 40], "s": 1},
+{"n": 15, "q": "検索サイトで検索したキーワードに連動して表示される広告のことを何というか。", "a": "リスティング広告（検索連動型広告）", "r": [38, 39], "s": 1},
+{"n": 16, "q": "「良いものをつくれば売れる」という考え方のことを何というか。", "a": "製品志向", "r": [38, 40], "s": 1},
+{"n": 17, "q": "消費者が何を望んでいるのかということを意味する言葉を何というか。", "a": "消費者ニーズ", "r": [38], "s": 1},
+{"n": 18, "q": "企業の利益を確保しつつ社会貢献を実現するマーケティングのことを何というか。", "a": "コーズ・リレーテッド・マーケティング", "r": [39, 40], "s": 1},
+{"n": 19, "q": "マーケティングに影響を与える要因を，企業が持つ強みと弱み，企業が置かれている環境の機会と脅威という四つに分けて分析する手法のことを何というか。", "a": "SWOT分析", "r": [38], "s": 1},
+{"n": 20, "q": "購買意思決定過程において，集められた商品情報を比較検討する段階のことを何というか。", "a": "代替品評価", "r": [39, 40], "s": 1},
+{"n": 21, "q": "商品に関する商業的な意図が無い個人間のコミュニケーションを何というか。", "a": "クチコミ", "r": [38, 39], "s": 1},
+{"n": 22, "q": "マーケティングの対象にするセグメントを決めることを何というか。", "a": "ターゲティング", "r": [39], "s": 1},
+{"n": 23, "q": "企業の外部にある資料のことを何というか。", "a": "外部資料", "r": [39, 40], "s": 1},
+{"n": 24, "q": "仮説導出により導き出された仮説のことを何というか。", "a": "調査仮説", "r": [39, 40], "s": 1},
+{"n": 25, "q": "仮説検証の予備調査において，企業の従業員や企業から期間限定で協力を依頼された対象のことを何というか。", "a": "消費者モニター", "r": [39], "s": 1},
+{"n": 26, "q": "サンプルとも呼ばれる，全体の中から取り出して観察や調査を行う一部分のことを何というか。", "a": "標本", "r": [38], "s": 1},
+{"n": 27, "q": "製品アソートメントとも呼ばれる，企業がつくる製品のバリエーションを何というか。", "a": "製品ミックス（商品ミックス）", "r": [39], "s": 1},
+{"n": 28, "q": "「固定費÷（１－変動費÷売上高）」で求められる，売り上げがどの程度あれば利益が出るかという指標を何というか。", "a": "損益分岐点", "r": [40], "s": 1},
+{"n": 29, "q": "製品の信頼獲得のために不可欠である，ブランディングにより製品にもたらされる価値を何というか。", "a": "付加価値", "r": [39, 40], "s": 1},
+{"n": 30, "q": "ブランドに対する愛着のことを何というか。", "a": "ブランド・ロイヤルティ", "r": [38, 39], "s": 1},
+{"n": 31, "q": "管理価格の決定権を握る有力企業のことを何というか。", "a": "プライスリーダー", "r": [39], "s": 1},
+{"n": 32, "q": "参照価格が変わらないまま，社会的に定着した価格のことを何というか。", "a": "慣習価格", "r": [38], "s": 1},
+{"n": 33, "q": "情報がやり取りされる流れのことを何というか。", "a": "情報流", "r": [38, 40], "s": 1},
+{"n": 34, "q": "メーカーができる限り多くの流通業に自社製品を取り扱ってもらおうとするチャネルのことを何というか。", "a": "開放的チャネル", "r": [39, 40], "s": 1},
+{"n": 35, "q": "流通業がメーカーに生産を委託し，自社のブランドで展開する商品のことを何というか。", "a": "PB商品(プライベート・ブランド商品)", "r": [38, 40], "s": 1},
+{"n": 36, "q": "顧客を引きつけ，維持し，関係性を強めていくマーケティングの考え方を何というか。", "a": "リレーションシップ・マーケティング", "r": [40], "s": 1},
+{"n": 37, "q": "商品の発注から補充までに要する時間のことを何というか。", "a": "リードタイム", "r": [39], "s": 1},
+{"n": 38, "q": "世間や消費者に対して大きな影響力を持つ人のことを何というか。", "a": "インフルエンサー", "r": [38, 40], "s": 1},
+{"n": 39, "q": "「つくったものを売り切る」という考え方のことを何というか。", "a": "販売志向", "r": [39], "s": 0},
+{"n": 40, "q": "消費者の利益や権利を守るための消費者運動を引き起こすきっかけとなった考え方のことを何というか。", "a": "コンシューマリズム", "r": [38], "s": 0},
+{"n": 41, "q": "「消費者が必要なもの，欲しいものをつくって売れるようにする」という考え方のことを何というか。", "a": "消費者志向（顧客志向）", "r": [40], "s": 0},
+{"n": 42, "q": "「社会的責任や社会貢献を果たすものをつくって売る」という考え方のことを何というか。", "a": "社会志向", "r": [40], "s": 0},
+{"n": 43, "q": "社会志向のマーケティングのことを何というか。", "a": "ソーシャル・マーケティング", "r": [38], "s": 0},
+{"n": 44, "q": "今後購入してくれそうな顧客のことを何というか。", "a": "潜在顧客", "r": [38], "s": 0},
+{"n": 45, "q": "自社（Company），顧客（Customer），競合（Competitor）を分析することを何というか。", "a": "3C分析", "r": [38], "s": 0},
+{"n": 46, "q": "計画をし，実行した後に，成果を評価して，改善することを繰り返していくことを何というか。", "a": "PDCAサイクル", "r": [38], "s": 0},
+{"n": 47, "q": "購買意思決定過程において，解決するべき問題に気づく段階のことを何というか。", "a": "問題認識", "r": [40], "s": 0},
+{"n": 48, "q": "自らの外側にある外部情報源を使う情報探索のことを何というか。", "a": "外部情報探索", "r": [40], "s": 0},
+{"n": 49, "q": "消費者の評価や行動に重要な影響を与える他者の集まりを何というか。", "a": "準拠集団", "r": [39], "s": 0},
+{"n": 50, "q": "セグメンテーションに用いる変数のうち，年齢や性別，家族構成，職業，学歴などの変数のことを何というか。", "a": "人口統計的変数（デモグラフィック変数）", "r": [39], "s": 0},
+{"n": 51, "q": "セグメンテーションに用いる変数のうち，趣味や嗜好，価値観，ライフスタイルなどの変数のことを何というか。", "a": "心理的変数(サイコグラフィック変数)", "r": [40], "s": 0},
+{"n": 52, "q": "ターゲティングで対象となったセグメントまたは消費者のことを何というか。", "a": "ターゲット", "r": [38], "s": 0},
+{"n": 53, "q": "知覚マップとも呼ばれる，製品やサービスのポジションを決める際に作成する，自社のイメージを鮮明にするための図のことを何というか。", "a": "ポジショニング・マップ", "r": [39], "s": 0},
+{"n": 54, "q": "人間の一生のように，製品やサービスが，誕生から衰退までのプロセスをたどるという考え方のことを何というか。", "a": "製品ライフサイクル", "r": [38], "s": 0},
+{"n": 55, "q": "製品ライフサイクルにおいて，市場全体の売上と利益が急増する段階のことを何というか。", "a": "成長期", "r": [38], "s": 0},
+{"n": 56, "q": "調査対象となる集団全体のことを何というか。", "a": "母集団", "r": [39], "s": 0},
+{"n": 57, "q": "選定された母集団すべてを調べる方法を何というか。", "a": "全数調査", "r": [38], "s": 0},
+{"n": 58, "q": "母集団を代表するような標本を選び出して調べる方法を何というか。", "a": "標本調査", "r": [40], "s": 0},
+{"n": 59, "q": "意図的に，または調査者の都合で標本を抽出する方法を何というか。", "a": "有意抽出法（非確率抽出法）", "r": [39], "s": 0},
+{"n": 60, "q": "母集団をいくつかのグループ（層）に分け，各層の割合に応じて無作為に標本を抽出する方法を何というか。", "a": "層化抽出法", "r": [40], "s": 0},
+{"n": 61, "q": "調査対象から具体的な内容を聞き出し，それらを数値化せず記録する調査方法のことを何というか。", "a": "定性調査", "r": [38], "s": 0},
+{"n": 62, "q": "調査対象に関する多くのデータを集め，それらを数値化して記録する調査方法のことを何というか。", "a": "定量調査", "r": [40], "s": 0},
+{"n": 63, "q": "質問票調査とも呼ばれる，情報を持っている回答者自身に質問票を読んで回答してもらうことによってデータを集める調査法を何というか。", "a": "アンケート", "r": [39], "s": 0},
+{"n": 64, "q": "質問票を郵送して回答を求める方法を何というか。", "a": "郵送法", "r": [38], "s": 0},
+{"n": 65, "q": "インターネット通信を利用して質問票を配り，回答を求める方法を何というか。", "a": "インターネット調査法", "r": [40], "s": 0},
+{"n": 66, "q": "新製品開発において，試作品をつくることを何というか。", "a": "プロトタイプの製作", "r": [39], "s": 0},
+{"n": 67, "q": "工場の生産力を考えて生産量を決めたり，販売員を適切に配置したり，小売店に仕入の提案をしたりすることを何というか。", "a": "販売計画", "r": [39], "s": 0},
+{"n": 68, "q": "製品がどの程度売れるのかを事前に把握することを何というか。", "a": "販売予測", "r": [39], "s": 0},
+{"n": 69, "q": "新製品開発のきっかけとなるアイデアをつくりだすことを何というか。", "a": "アイデア創出", "r": [40], "s": 0},
+{"n": 70, "q": "ターゲットや使用場面，便益などを組み合わせて表現した方向性のことを何というか。", "a": "製品コンセプト", "r": [40], "s": 0},
+{"n": 71, "q": "製品をどれだけ生産するかという計画のことを何というか。", "a": "生産計画", "r": [40], "s": 0},
+{"n": 72, "q": "「製品やサービスにつけられる名前やシンボル，マーク」のことを何というか。", "a": "ブランド", "r": [40], "s": 0},
+{"n": 73, "q": "ブランド連想とも呼ばれる，ブランドから連想されるイメージや印象のことを何というか。", "a": "ブランド・イメージ", "r": [39], "s": 0},
+{"n": 74, "q": "ブランドに対する愛着のことを何というか。", "a": "ブランド・ロイヤルティ", "r": [38], "s": 0},
+{"n": 75, "q": "すべての経済活動をサービスとして捉える考え方のことを何というか。", "a": "サービス・ドミナント・ロジック(SDロジック)", "r": [38], "s": 0},
+{"n": 76, "q": "製品の価値は，顧客が使ってはじめて実現するため，企業は顧客と価値を共に創っているという考え方のことを何というか。", "a": "価値共創", "r": [38], "s": 0},
+{"n": 77, "q": "基本的な価格設定の方法として，商品をつくるのにかかったコストに一定の利益額または利益率を上乗せする方法のことを何というか。", "a": "コスト・プラス法", "r": [38], "s": 0},
+{"n": 78, "q": "商品のお買い得感を強調するために設定した半端な価格のことを何というか。", "a": "端数価格", "r": [39], "s": 0},
+{"n": 79, "q": "プレステージ性を高めるためにあえて高めに設定した価格のことを何というか。", "a": "威光価格（名声価格）", "r": [40], "s": 0},
+{"n": 80, "q": "価格の変化に伴う需要（販売数量）の変化の大きさを表した指標のことを何というか。", "a": "需要の価格弾力性", "r": [39], "s": 0},
+{"n": 81, "q": "市場導入時に，いち早く利益を回収することを目指して高く設定される価格のことを何というか。", "a": "上澄吸収価格（スキミング価格）", "r": [40], "s": 0},
+{"n": 82, "q": "当初は無料でサービスを提供し，気に入ったら課金をしてもらうという価格設定の方法のことを何というか。", "a": "フリーミアム", "r": [40], "s": 0},
+{"n": 83, "q": "流通業との取引において，メーカーが流通業の販売価格を決めることを何というか。", "a": "再販売価格維持行為", "r": [39], "s": 0},
+{"n": 84, "q": "需要の状況などに応じて，臨機応変に価格を変更する方法のことを何というか。", "a": "ダイナミック・プライシング", "r": [38], "s": 0},
+{"n": 85, "q": "メーカーが製品を販売するための経路を検討する活動のことを何というか。", "a": "チャネル政策", "r": [40], "s": 0},
+{"n": 86, "q": "さまざまなものが流れる経路のことを何というか。", "a": "チャネル", "r": [39], "s": 0},
+{"n": 87, "q": "受発注だけでなく在庫状況や代金請求などといった，取引に関係する多様なデータを交換するシステムのことを何というか。", "a": "EDI", "r": [40], "s": 0},
+{"n": 88, "q": "「近くの実店舗へ商品を見に行き，ネットの安い店で買う」といった購買行動のことを何というか。", "a": "ショールーミング", "r": [39], "s": 0},
+{"n": 89, "q": "媒体の別の呼び名は何か。", "a": "メディア", "r": [38], "s": 0},
+{"n": 90, "q": "消費者が情報に対して，注目し，興味を持ち，欲しいという欲求を抱いて，記憶をしておき，最後に購買という行動を起こすと考える目標のことを何というか。", "a": "ＡＩＤＭＡ", "r": [40], "s": 0},
+{"n": 91, "q": "媒体を有料で利用して商品や企業，ブランドといったさまざまな情報を広く消費者に伝達する活動のことを何というか。", "a": "広告", "r": [40], "s": 0},
+{"n": 92, "q": "マスコミ４媒体のうち，短期間に多数の視聴者に広告を届けることができるメディアは何か。", "a": "テレビ", "r": [39], "s": 0},
+{"n": 93, "q": "URLを埋め込んだ画像を表示して，それをクリックするとWebサイトにアクセスすることができる広告のことを何というか。", "a": "バナー広告", "r": [38], "s": 0},
+{"n": 94, "q": "検索サイトで検索したキーワードに連動して表示される広告のことを何というか。", "a": "リスティング広告（検索連動型広告）", "r": [39], "s": 0},
+{"n": 95, "q": "広報の英語訳を何というか。", "a": "PR", "r": [38], "s": 0},
+{"n": 96, "q": "商品の特徴やセールスポイントなどを伝えるために，売り場に設置される広告のことを何というか。", "a": "POP広告", "r": [40], "s": 0},
+{"n": 97, "q": "商品の割引券のことを何というか。", "a": "クーポン", "r": [40], "s": 0},
+{"n": 98, "q": "来店客の目の前で商品を実際に使って性能を実際に見せたり，食品を調理して試食してもらったりする方法のことを何というか。", "a": "デモンストレーション", "r": [40], "s": 0},
+{"n": 99, "q": "マーケティング・コミュニケーションを効果的かつ効率的に統合する考え方のことを何というか。", "a": "統合型マーケティング・コミュニケーション（IMC）", "r": [39], "s": 0},
+{"n": 100, "q": "WebサイトやSNSで，他の記事や投稿に溶け込んだ広告のことを何というか。", "a": "ネイティブ広告", "r": [39], "s": 0}
+];
+
+const KEY = 'marketing-100-v1';
+const $ = id => document.getElementById(id);
+const OPTS = {
+  round:[['all','全部'],['38','第38回'],['39','第39回'],['40','第40回']],
+  range:[['all','全部'],['star','★つき'],['nostar','★なし']],
+  state:[['all','全部'],['x','×だけ'],['new','まだの問題']],
+  order:[['shuffle','シャッフル'],['num','番号順']]
+};
+let marks = {}, set = {round:'all',range:'all',state:'all',order:'shuffle'};
+try {
+  const s = JSON.parse(localStorage.getItem(KEY)) || {};
+  marks = s.marks || {};
+  for (const k in OPTS) if (s.set && OPTS[k].some(o => o[0] === s.set[k])) set[k] = s.set[k];
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({marks, set})); } catch (e) {} };
+
+let deck = [], i = 0, res = {}, open = false;
+
+const pick = () => DATA.filter(d =>
+  (set.round === 'all' || d.r.includes(+set.round)) &&
+  (set.range === 'all' || (set.range === 'star') === !!d.s) &&
+  (set.state === 'all' || (set.state === 'x' ? marks[d.n] === 'x' : !marks[d.n])));
+
+function shuffle(a) {
+  a = a.slice();
+  for (let j = a.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [a[j], a[k]] = [a[k], a[j]]; }
+  return a;
+}
+function show(id) {
+  for (const s of ['home','quiz','result']) $(s).hidden = s !== id;
+  scrollTo(0, 0);
+}
+function home() {
+  const o = DATA.filter(d => marks[d.n] === 'o').length, x = DATA.filter(d => marks[d.n] === 'x').length;
+  $('nO').textContent = o; $('nX').textContent = x; $('nN').textContent = DATA.length - o - x;
+  $('allbar').innerHTML = `<i style="width:${o / DATA.length * 100}%"></i><i class="x" style="width:${x / DATA.length * 100}%"></i>`;
+  document.querySelectorAll('.opts button').forEach(b => b.setAttribute('aria-pressed', set[b.dataset.k] === b.dataset.v));
+  const n = pick().length;
+  $('start').disabled = !n;
+  $('start').textContent = n ? n + '問をはじめる' : '当てはまる問題がないよ';
+  show('home');
+}
+function begin(list) {
+  deck = set.order === 'shuffle' ? shuffle(list) : list.slice();
+  i = 0; res = {}; draw(); show('quiz');
+}
+function draw() {
+  const d = deck[i];
+  open = false;
+  $('ans').classList.remove('open');
+  $('ans').setAttribute('aria-label', 'タップで答え');
+  $('atext').textContent = '';           // 開くまで答えは入れない
+  $('pos').textContent = `${i + 1} / ${deck.length}`;
+  $('qbar').innerHTML = `<i style="width:${i / deck.length * 100}%"></i>`;
+  $('meta').textContent = `No.${d.n}　${d.r.map(r => '第' + r + '回').join('・')}${d.s ? '　★' : ''}${marks[d.n] ? '　前回 ' + (marks[d.n] === 'o' ? '○' : '×') : ''}`;
+  $('q').textContent = d.q;
+  $('prev').disabled = i === 0; $('prev').style.visibility = i ? 'visible' : 'hidden';
+  $('ok').disabled = $('ng').disabled = true;
+}
+function reveal() {
+  if (open) return;
+  open = true;
+  $('atext').textContent = deck[i].a;
+  $('ans').classList.add('open');
+  $('ans').setAttribute('aria-label', '答え ' + deck[i].a);
+  $('ok').disabled = $('ng').disabled = false;
+}
+function judge(m) {
+  if (!open) return;
+  marks[deck[i].n] = res[deck[i].n] = m; save();
+  if (++i < deck.length) { draw(); scrollTo(0, 0); } else finish();
+}
+function finish() {
+  const done = deck.filter(d => res[d.n]);
+  if (!done.length) return home();
+  const wrong = done.filter(d => res[d.n] === 'x');
+  $('score').textContent = `${done.length - wrong.length} / ${done.length}`;
+  $('retry').hidden = !wrong.length;
+  $('wtitle').textContent = wrong.length ? 'まちがえた問題' : '全問できた！';
+  $('wrong').replaceChildren(...wrong.map(d => {
+    const li = document.createElement('li'), b = document.createElement('b');
+    b.textContent = d.a; li.append(b, d.q); return li;
+  }));
+  $('retry').onclick = () => begin(wrong);
+  show('result');
+}
+
+document.querySelectorAll('.opts').forEach(box => {
+  const k = box.dataset.key;
+  OPTS[k].forEach(([v, t]) => {
+    const b = document.createElement('button');
+    b.dataset.k = k; b.dataset.v = v; b.textContent = t;
+    b.onclick = () => { set[k] = v; save(); home(); };
+    box.append(b);
+  });
+});
+$('start').onclick = () => begin(pick());
+$('reset').onclick = () => { if (confirm('○×の記録を全部消す？元には戻せないよ。')) { marks = {}; save(); home(); } };
+$('ans').onclick = reveal;
+$('ok').onclick = () => judge('o');
+$('ng').onclick = () => judge('x');
+$('prev').onclick = () => { if (i) { i--; draw(); } };
+$('quit').onclick = finish;
+$('back').onclick = home;
+// PC用:スペース=答え、←=×、→=○
+addEventListener('keydown', e => {
+  if ($('quiz').hidden || e.repeat) return;
+  if (e.key === ' ') { if (e.target.closest('.plain')) return; e.preventDefault(); reveal(); }
+  else if (e.key === 'ArrowRight') judge('o');
+  else if (e.key === 'ArrowLeft') judge('x');
+});
+home();
+</script>
+</body>
+</html>
